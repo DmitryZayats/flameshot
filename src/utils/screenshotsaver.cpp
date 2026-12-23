@@ -23,6 +23,7 @@
 #include <QApplication>
 #include <QBuffer>
 #include <QClipboard>
+#include <QDir>
 #include <QFileDialog>
 #include <QGuiApplication>
 #include <QMessageBox>
@@ -135,6 +136,38 @@ bool saveToFilesystem(const QPixmap& capture,
         }
     }
     return okay;
+}
+
+void saveCopyToFilesystem(const QPixmap& capture)
+{
+    // Local modification: keep an on-disk copy of every screenshot that is
+    // copied to the clipboard, stored under ~/flameshot/.
+    const QString dir = QDir::homePath() + "/flameshot";
+    if (!QDir().mkpath(dir)) {
+        AbstractLogger::error(AbstractLogger::Stderr)
+          << QObject::tr("Could not create directory for clipboard copies: ")
+          << dir;
+        return;
+    }
+
+    const QString path = FileNameHandler().properScreenshotPath(dir, "png");
+    QFile file{ path };
+    if (!file.open(QIODevice::WriteOnly)) {
+        AbstractLogger::error(AbstractLogger::Stderr)
+          << QObject::tr("Error trying to save clipboard copy to ") + path
+          << ": " + file.errorString();
+        return;
+    }
+
+    if (capture.save(&file)) {
+        // Log only (no desktop notification): the copy itself already
+        // announces "Capture saved to clipboard."
+        AbstractLogger::info(AbstractLogger::Stderr | AbstractLogger::LogFile)
+          << QObject::tr("Clipboard copy also saved as ") + path;
+    } else {
+        AbstractLogger::error(AbstractLogger::Stderr)
+          << QObject::tr("Error trying to save clipboard copy to ") + path;
+    }
 }
 
 QString ShowSaveFileDialog(const QString& title, const QString& directory)
@@ -251,6 +284,9 @@ void saveToClipboardMime(const QPixmap& capture, const QString& imageType)
 // dbus, the application freezes.
 void saveToClipboard(const QPixmap& capture)
 {
+    // Local modification: also keep a copy of the capture under ~/flameshot/.
+    saveCopyToFilesystem(capture);
+
     // If we are able to properly save the file, save the file and copy to
     // clipboard.
     if ((ConfigHandler().saveAfterCopy()) &&
@@ -340,6 +376,10 @@ private:
 
 bool saveToClipboardGnomeWorkaround(const QPixmap& pixmap, QWidget* keepAlive)
 {
+    // Local modification: also keep a copy of the capture under ~/flameshot/.
+    // (This path bypasses saveToClipboard() on GNOME Wayland.)
+    saveCopyToFilesystem(pixmap);
+
     auto* mimeData = new ClipboardWatcherMimeData(pixmap.toImage(), keepAlive);
     QClipboard* clipboard = QGuiApplication::clipboard();
     clipboard->setMimeData(mimeData);
