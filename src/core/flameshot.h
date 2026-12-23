@@ -78,7 +78,8 @@ public slots:
     void requestCapture(const CaptureRequest& request);
     void exportCapture(const QPixmap& p,
                        QRect& selection,
-                       const CaptureRequest& req);
+                       const CaptureRequest& req,
+                       const QPixmap& unedited = QPixmap());
 
 private:
     Flameshot();

@@ -2,12 +2,12 @@
 
 #include <QByteArray>
 #include <QObject>
+#include <QPixmap>
 
 #if !(defined(Q_OS_MACOS) || defined(Q_OS_WIN))
 #include <QtDBus/QDBusAbstractAdaptor>
 #endif
 
-class QPixmap;
 class QRect;
 class QDBusMessage;
 class QDBusConnection;
@@ -27,7 +27,8 @@ public:
     static void start();
     static FlameshotDaemon* instance();
     static void createPin(const QPixmap& capture, QRect geometry);
-    static void copyToClipboard(const QPixmap& capture);
+    static void copyToClipboard(const QPixmap& capture,
+                                const QPixmap& unedited = QPixmap());
     static void copyToClipboard(const QString& text,
                                 const QString& notification = "");
     static bool isThisInstanceHostingWidgets();
@@ -62,7 +63,8 @@ private:
     FlameshotDaemon();
     void quitIfIdle();
     void attachPin(const QPixmap& pixmap, QRect geometry);
-    void attachScreenshotToClipboard(const QPixmap& pixmap);
+    void attachScreenshotToClipboard(const QPixmap& pixmap,
+                                     const QPixmap& unedited = QPixmap());
 
     void attachPin(const QByteArray& data);
     void attachScreenshotToClipboard(const QByteArray& screenshot);

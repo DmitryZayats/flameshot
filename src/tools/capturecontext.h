@@ -35,4 +35,7 @@ struct CaptureContext
     CaptureRequest request = CaptureRequest::GRAPHICAL_MODE;
 
     QPixmap selectedScreenshotArea() const;
+    // Same region as selectedScreenshotArea(), but taken from the unmodified
+    // screenshot (before any drawing/annotation was applied).
+    QPixmap uneditedSelectedScreenshotArea() const;
 };

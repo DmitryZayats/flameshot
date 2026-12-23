@@ -325,7 +325,10 @@ CaptureWidget::~CaptureWidget()
         QRect geometry(m_context.selection);
         geometry.setTopLeft(geometry.topLeft() + m_context.widgetOffset);
         Flameshot::instance()->exportCapture(
-          pixmap(), geometry, m_context.request);
+          pixmap(),
+          geometry,
+          m_context.request,
+          m_context.uneditedSelectedScreenshotArea());
     } else {
         emit Flameshot::instance()->captureFailed();
     }
@@ -648,7 +651,8 @@ void CaptureWidget::closeEvent(QCloseEvent* event)
             AbstractLogger::info()
               << "GNOME Wayland detected; keeping capture window alive until "
                  "clipboard data is fetched.";
-            saveToClipboardGnomeWorkaround(pixmap(), this);
+            saveToClipboardGnomeWorkaround(
+              pixmap(), this, m_context.uneditedSelectedScreenshotArea());
             return;
         }
     }

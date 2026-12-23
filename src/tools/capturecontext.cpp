@@ -12,3 +12,12 @@ QPixmap CaptureContext::selectedScreenshotArea() const
         return screenshot.copy(selection);
     }
 }
+
+QPixmap CaptureContext::uneditedSelectedScreenshotArea() const
+{
+    if (selection.isNull()) {
+        return origScreenshot;
+    } else {
+        return origScreenshot.copy(selection);
+    }
+}
