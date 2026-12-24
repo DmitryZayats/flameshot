@@ -1,0 +1,81 @@
+#!/bin/sh
+# Flameshot fork — postinst.
+#
+# Flameshot runs a long-lived background daemon (the tray icon plus the D-Bus
+# service org.flameshot.Flameshot).  When this package is upgraded while an
+# *older* daemon is still running, that stale process keeps serving captures
+# with the old code, so newly added features (e.g. screenshot tagging) appear
+# broken until the daemon is restarted.
+#
+# To avoid that, stop any running daemon here.  The freshly installed binary is
+# then used for subsequent captures.  Because the daemon is D-Bus activatable
+# (see /usr/share/dbus-1/services/org.flameshot.Flameshot.service) it would
+# come back on demand anyway, but we also make a best-effort restart so the
+# tray icon returns immediately.
+#
+# Everything in here is best-effort: a failure must never abort the package
+# installation, hence the defensive `|| true` guards and the final `exit 0`.
+set -e
+
+FLAMESHOT_BIN=/usr/bin/flameshot
+
+# Print the value of environment variable $2 of the process with pid $1
+# (empty string when the variable is absent).  /proc/<pid>/environ is
+# NUL-separated KEY=VALUE records.
+envof() {
+    tr '\0' '\n' < "/proc/$1/environ" 2>/dev/null | sed -n "s/^$2=//p" | head -n1
+}
+
+case "$1" in
+    configure)
+        # Exact-match on the process name ("flameshot"); -x avoids matching
+        # e.g. "flameshot-helper".  Never matches this script itself.
+        pids=$(pgrep -x flameshot 2>/dev/null || true)
+
+        if [ -n "$pids" ]; then
+            # Snapshot the owning user + session environment of the first
+            # daemon *before* killing it, so we can restart it afterwards.
+            first=$(printf '%s\n' "$pids" | head -n1)
+            ruid=$(stat -c '%u' "/proc/$first" 2>/dev/null || true)
+            ruser=$(id -nu "$ruid" 2>/dev/null || true)
+            rhome=$(envof "$first" HOME)
+            rdisp=$(envof "$first" DISPLAY)
+            rwl=$(envof "$first" WAYLAND_DISPLAY)
+            rxdg=$(envof "$first" XDG_RUNTIME_DIR)
+            rdbus=$(envof "$first" DBUS_SESSION_BUS_ADDRESS)
+            rsess=$(envof "$first" XDG_SESSION_TYPE)
+
+            # Graceful shutdown first (flameshot installs a SIGTERM handler).
+            for p in $pids; do
+                kill "$p" 2>/dev/null || true
+            done
+            # Wait up to ~3s for them to exit, then force-kill any survivors.
+            i=0
+            while [ "$i" -lt 3 ] && pgrep -x flameshot >/dev/null 2>&1; do
+                sleep 1
+                i=$((i + 1))
+            done
+            for p in $(pgrep -x flameshot 2>/dev/null || true); do
+                kill -9 "$p" 2>/dev/null || true
+            done
+
+            # Best-effort restart as the original user so the tray icon comes
+            # back at once.  Fully detached: new session (setsid) and every fd
+            # redirected to /dev/null, so dpkg/apt never wait on it and it
+            # survives this maintainer script exiting.  Any failure is ignored;
+            # even without this the daemon is re-activated on next D-Bus use.
+            if [ -n "$ruser" ] && [ -x "$FLAMESHOT_BIN" ] &&
+               command -v runuser >/dev/null 2>&1 &&
+               command -v setsid >/dev/null 2>&1; then
+                runuser -u "$ruser" -- env \
+                    HOME="$rhome" USER="$ruser" LOGNAME="$ruser" \
+                    DISPLAY="$rdisp" WAYLAND_DISPLAY="$rwl" \
+                    XDG_RUNTIME_DIR="$rxdg" XDG_SESSION_TYPE="$rsess" \
+                    DBUS_SESSION_BUS_ADDRESS="$rdbus" \
+                    setsid "$FLAMESHOT_BIN" </dev/null >/dev/null 2>&1 &
+            fi
+        fi
+        ;;
+esac
+
+exit 0

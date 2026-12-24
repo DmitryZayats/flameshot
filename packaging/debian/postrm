@@ -1,0 +1,17 @@
+#!/bin/sh
+# Flameshot fork — postrm.
+#
+# When the package is removed or purged, stop any still-running daemon so we
+# don't leave a process running from files that no longer exist.  No restart
+# is performed here.  Best-effort only; never fail the removal.
+set -e
+
+case "$1" in
+    remove|purge|failed-upgrade|abort-install|abort-upgrade|disappear)
+        for p in $(pgrep -x flameshot 2>/dev/null || true); do
+            kill "$p" 2>/dev/null || true
+        done
+        ;;
+esac
+
+exit 0
