@@ -4,6 +4,9 @@
 
 #include "widgets/tagdialog.h"
 
+#include <QApplication>
+#include <QWidget>
+
 TagTool::TagTool(QObject* parent)
   : AbstractActionTool(parent)
 {}
@@ -44,7 +47,10 @@ void TagTool::pressed(CaptureContext& context)
     // Local modification: let the user tag the screenshot before it is saved
     // or copied. The tags travel with the CaptureRequest and are stored in
     // the tag database together with the resulting file.
-    TagDialog dialog(context.request.tags());
+    // Parent the dialog to the active capture window so it is raised above the
+    // fullscreen editor and centered over it (a parentless top-level dialog
+    // would otherwise end up behind the stays-on-top editor).
+    TagDialog dialog(context.request.tags(), QApplication::activeWindow());
     if (dialog.exec() == QDialog::Accepted) {
         context.request.setTags(dialog.tags());
     }
