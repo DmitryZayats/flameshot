@@ -71,6 +71,7 @@ void raiseAboveMenuBar(QWidget* widget)
 #include "widgets/capture/capturewidget.h"
 #include "widgets/capturelauncher.h"
 #include "widgets/infowindow.h"
+#include "widgets/tagsearchwindow.h"
 
 #ifdef ENABLE_IMGUR
 #include "tools/imgupload/imguploadermanager.h"
@@ -84,6 +85,7 @@ void raiseAboveMenuBar(QWidget* widget)
 #include <QDebug>
 #include <QDesktopServices>
 #include <QFile>
+#include <QFileInfo>
 #include <QMessageBox>
 #include <QThread>
 #include <QTimer>
@@ -161,9 +163,19 @@ CaptureWidget* Flameshot::gui(const CaptureRequest& req)
     }
 
     CaptureRequest request = req;
-    if (request.captureMode() == CaptureRequest::GRAPHICAL_MODE &&
-        request.initialSelection().isNull() &&
-        ConfigHandler().saveLastRegion()) {
+    if (!request.sourceImage().isEmpty()) {
+        // Local modification: editing an existing image file. Validate it up
+        // front and never override the selection with the last captured
+        // region.
+        if (!QFileInfo::exists(request.sourceImage())) {
+            AbstractLogger::error()
+              << tr("Image not found: ") + request.sourceImage();
+            emit captureFailed();
+            return nullptr;
+        }
+    } else if (request.captureMode() == CaptureRequest::GRAPHICAL_MODE &&
+               request.initialSelection().isNull() &&
+               ConfigHandler().saveLastRegion()) {
         request.setInitialSelection(getLastRegion());
     }
 
@@ -213,8 +225,15 @@ CaptureWidget* Flameshot::gui(const CaptureRequest& req)
         m_captureWindow->activateWindow();
         m_captureWindow->raise();
 #else
-        m_captureWindow->showFullScreen();
-//        m_captureWindow->show(); // For CaptureWidget Debugging under Linux
+        if (request.sourceImage().isEmpty()) {
+            m_captureWindow->showFullScreen();
+        } else {
+            // Local modification: image mode opens an image-sized editor
+            // window instead of the fullscreen capture overlay.
+            m_captureWindow->show();
+            m_captureWindow->raise();
+            m_captureWindow->activateWindow();
+        }
 #endif
         return m_captureWindow;
     } else {
@@ -337,6 +356,21 @@ void Flameshot::info()
         showDockIcon(m_infoWindow);
 #endif
     }
+}
+
+void Flameshot::tagSearch()
+{
+    if (m_tagSearchWindow == nullptr) {
+        m_tagSearchWindow = new TagSearchWindow();
+    }
+    m_tagSearchWindow->show();
+    m_tagSearchWindow->raise();
+    m_tagSearchWindow->activateWindow();
+    // Center the window on the screen the cursor is on, like config()/info().
+    QRect position = m_tagSearchWindow->frameGeometry();
+    QScreen* currentScreen = QGuiAppCurrentScreen().currentScreen();
+    position.moveCenter(currentScreen->availableGeometry().center());
+    m_tagSearchWindow->move(position.topLeft());
 }
 
 #ifdef ENABLE_IMGUR

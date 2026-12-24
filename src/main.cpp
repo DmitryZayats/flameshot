@@ -298,6 +298,10 @@ int main(int argc, char* argv[])
     CommandArgument screenArgument(
       QStringLiteral("screen"),
       QObject::tr("Capture a screenshot of the specified monitor."));
+    // Local modification: search previously tagged screenshots.
+    CommandArgument searchArgument(
+      QStringLiteral("search"),
+      QObject::tr("Search tagged screenshots."));
 
     // Options
     CommandOption pathOption(
@@ -433,6 +437,7 @@ int main(int argc, char* argv[])
     parser.AddArgument(fullArgument);
     parser.AddArgument(launcherArgument);
     parser.AddArgument(configArgument);
+    parser.AddArgument(searchArgument);
     auto helpOption = parser.addHelpOption();
     auto versionOption = parser.addVersionOption();
     parser.AddOptions({ pathOption,
@@ -693,6 +698,13 @@ int main(int argc, char* argv[])
                 config.setContrastUiColor(parsedColor);
             }
         }
+    } else if (parser.isSet(searchArgument)) { // SEARCH
+        // Local modification: open the tag search window.
+        reinitializeAsQApplication(argc, argv, translator, qtTranslator);
+        QObject::connect(
+          qApp, &QApplication::lastWindowClosed, qApp, &QApplication::quit);
+        Flameshot::instance()->tagSearch();
+        qApp->exec();
     }
 finish:
     delete qApp;

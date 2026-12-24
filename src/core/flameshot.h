@@ -15,6 +15,7 @@
 class ConfigWindow;
 class InfoWindow;
 class CaptureLauncher;
+class TagSearchWindow;
 class QWidget;
 #ifdef ENABLE_IMGUR
 class UploadHistory;
@@ -57,6 +58,9 @@ public slots:
 
     void info();
 
+    // Local modification: open the window for searching tagged screenshots.
+    void tagSearch();
+
 #ifdef ENABLE_IMGUR
     void history();
 #endif
@@ -97,6 +101,7 @@ private:
     QPointer<InfoWindow> m_infoWindow;
     QPointer<CaptureLauncher> m_launcherWindow;
     QPointer<ConfigWindow> m_configWindow;
+    QPointer<TagSearchWindow> m_tagSearchWindow;
 
 #if defined(Q_OS_MACOS)
 public:

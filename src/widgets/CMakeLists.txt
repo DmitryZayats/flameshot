@@ -20,6 +20,7 @@ target_sources(
         colorpickerwidget.h
         capture/capturetoolobjects.h
         tagdialog.h
+        tagsearchwindow.h
 )
 
 if (ENABLE_IMGUR)
@@ -48,6 +49,7 @@ target_sources(
         colorpickerwidget.cpp
         capture/capturetoolobjects.cpp
         tagdialog.cpp
+        tagsearchwindow.cpp
 )
 
 if (ENABLE_IMGUR)

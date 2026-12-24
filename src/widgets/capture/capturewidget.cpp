@@ -104,7 +104,10 @@ CaptureWidget::CaptureWidget(const CaptureRequest& req,
     m_uiColor = m_config.uiColor();
     m_contrastUiColor = m_config.contrastUiColor();
     setMouseTracking(true);
-    initContext(fullScreen, req);
+    // Local modification: when the request carries a source image, the editor
+    // opens that file instead of capturing the screen.
+    const bool imageMode = !req.sourceImage().isEmpty();
+    initContext(fullScreen && !imageMode, req);
 
     ScreenGrabber grabber;
     QScreen* selectedScreen = nullptr;
@@ -113,7 +116,52 @@ CaptureWidget::CaptureWidget(const CaptureRequest& req,
     // Top left of the whole set of screens
     QPoint topLeft(0, 0);
 #endif
-    if (fullScreen) {
+    if (imageMode) {
+        QPixmap image(req.sourceImage());
+        if (image.isNull()) {
+            // Flameshot::gui() validates the file before constructing us, so
+            // this only happens if it disappeared in the meantime. Mirror
+            // the grab-failure path: log, close, and continue with an empty
+            // screenshot so the widget stays fully constructed.
+            AbstractLogger::error() << tr(
+              "Could not open image for editing: ") + req.sourceImage();
+            this->close();
+        } else {
+            m_context.screenshot = image;
+            m_context.origScreenshot = image;
+            // Select the whole image so the editor opens immediately.
+            m_context.request.setInitialSelection(
+              QRect(QPoint(0, 0), image.size()));
+
+#if !(defined(Q_OS_MACOS) || defined(Q_OS_WIN))
+            if (DesktopInfo().waylandDetected()) {
+                setWindowFlags(Qt::BypassWindowManagerHint |
+                               Qt::WindowStaysOnTopHint |
+                               Qt::FramelessWindowHint | Qt::Tool);
+            } else {
+                setWindowFlags(Qt::WindowStaysOnTopHint |
+                               Qt::FramelessWindowHint | Qt::Tool);
+            }
+#endif
+            QScreen* screen = QGuiAppCurrentScreen().currentScreen();
+            if (screen == nullptr) {
+                screen = QGuiApplication::primaryScreen();
+            }
+            m_selectedScreen = screen;
+            if (screen != nullptr) {
+                // Size the window to the image (file pixmaps have DPR 1) and
+                // center it on the screen, clamped so small screens still
+                // show the top-left corner.
+                const QSize imageSize = image.size();
+                const QRect available = screen->availableGeometry();
+                move(available.x() +
+                       qMax(0, (available.width() - imageSize.width()) / 2),
+                     available.y() +
+                       qMax(0, (available.height() - imageSize.height()) / 2));
+                resize(imageSize);
+            }
+        }
+    } else if (fullScreen) {
         bool ok = true;
         int preSelectedMonitor;
         if (req.hasSelectedMonitor()) {

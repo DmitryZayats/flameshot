@@ -189,6 +189,12 @@ void TrayIcon::initMenu()
             &QAction::triggered,
             Flameshot::instance(),
             &Flameshot::openSavePath);
+    // Local modification: search previously tagged screenshots.
+    auto* tagSearchAction = new QAction(tr("&Search screenshots"), this);
+    connect(tagSearchAction,
+            &QAction::triggered,
+            Flameshot::instance(),
+            &Flameshot::tagSearch);
 
     m_menu->addAction(m_captureAction);
     m_menu->addAction(m_launcherAction);
@@ -197,6 +203,7 @@ void TrayIcon::initMenu()
     m_menu->addAction(recentAction);
 #endif
     m_menu->addAction(openSavePathAction);
+    m_menu->addAction(tagSearchAction);
     m_menu->addSeparator();
     m_menu->addAction(configAction);
     m_menu->addSeparator();
