@@ -6,6 +6,7 @@
 #include "core/capturerequest.h"
 #include "widgets/capture/capturewidget.h"
 
+#include <QEvent>
 #include <QObject>
 #include <QPointer>
 #include <QVersionNumber>
@@ -69,6 +70,9 @@ public:
     static Origin origin();
     void setExternalWidget(bool b);
     bool haveExternalWidget();
+
+protected:
+    bool eventFilter(QObject* watched, QEvent* event) override;
 
 signals:
     void captureTaken(QPixmap p);

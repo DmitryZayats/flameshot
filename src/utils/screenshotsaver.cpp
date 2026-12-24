@@ -8,6 +8,7 @@
 #include "utils/desktopinfo.h"
 #include "utils/filenamehandler.h"
 #include "utils/globalvalues.h"
+#include "utils/tagstore.h"
 
 #include <QByteArray>
 #include <QDebug>
@@ -98,7 +99,8 @@ void ensureEncodedImageUtiConverter()
 
 bool saveToFilesystem(const QPixmap& capture,
                       const QString& path,
-                      const QString& messagePrefix)
+                      const QString& messagePrefix,
+                      QString* savedPath)
 {
     QString completePath = FileNameHandler().properScreenshotPath(
       path, ConfigHandler().saveAsFileExtension());
@@ -124,6 +126,9 @@ bool saveToFilesystem(const QPixmap& capture,
             saveMessage += QObject::tr("Capture saved as ") + completePath;
             AbstractLogger::info().attachNotificationPath(notificationPath)
               << saveMessage;
+            if (savedPath != nullptr) {
+                *savedPath = completePath;
+            }
         } else {
             saveMessage +=
               QObject::tr("Error trying to save as ") + completePath;
@@ -162,7 +167,9 @@ void saveCopyImage(const QPixmap& image, const QString& path)
 }
 } // namespace
 
-void saveCopyToFilesystem(const QPixmap& capture, const QPixmap& unedited)
+void saveCopyToFilesystem(const QPixmap& capture,
+                          const QPixmap& unedited,
+                          const QStringList& tags)
 {
     // Local modification: keep an on-disk copy of every screenshot that is
     // copied to the clipboard, stored under ~/flameshot/.
@@ -179,11 +186,21 @@ void saveCopyToFilesystem(const QPixmap& capture, const QPixmap& unedited)
 
     // Also keep the pre-annotation original, named "<base>_unedited.png" so
     // it pairs with the edited file above.
+    QString uneditedPath;
     if (!unedited.isNull()) {
         const QFileInfo info(path);
-        const QString uneditedPath = info.dir().filePath(
+        uneditedPath = info.dir().filePath(
           info.completeBaseName() + "_unedited.png");
         saveCopyImage(unedited, uneditedPath);
+    }
+
+    // Local modification: remember the assigned tags so both files can be
+    // found again through the tag search.
+    if (!tags.isEmpty()) {
+        TagStore::instance().addScreenshot(path, tags);
+        if (!uneditedPath.isEmpty()) {
+            TagStore::instance().addScreenshot(uneditedPath, tags);
+        }
     }
 }
 
@@ -299,18 +316,24 @@ void saveToClipboardMime(const QPixmap& capture, const QString& imageType)
 
 // If data is saved to the clipboard before the notification is sent via
 // dbus, the application freezes.
-void saveToClipboard(const QPixmap& capture, const QPixmap& unedited)
+void saveToClipboard(const QPixmap& capture,
+                     const QPixmap& unedited,
+                     const QStringList& tags)
 {
     // Local modification: also keep a copy of the capture under ~/flameshot/.
-    saveCopyToFilesystem(capture, unedited);
+    saveCopyToFilesystem(capture, unedited, tags);
 
     // If we are able to properly save the file, save the file and copy to
     // clipboard.
     if ((ConfigHandler().saveAfterCopy()) &&
         (!ConfigHandler().savePath().isEmpty())) {
-        saveToFilesystem(capture,
-                         ConfigHandler().savePath(),
-                         QObject::tr("Capture saved to clipboard."));
+        QString savedPath;
+        if (saveToFilesystem(capture,
+                             ConfigHandler().savePath(),
+                             QObject::tr("Capture saved to clipboard."),
+                             &savedPath)) {
+            TagStore::instance().addScreenshot(savedPath, tags);
+        }
     } else {
         AbstractLogger() << QObject::tr("Capture saved to clipboard.");
     }
@@ -393,11 +416,12 @@ private:
 
 bool saveToClipboardGnomeWorkaround(const QPixmap& pixmap,
                                     QWidget* keepAlive,
-                                    const QPixmap& unedited)
+                                    const QPixmap& unedited,
+                                    const QStringList& tags)
 {
     // Local modification: also keep a copy of the capture under ~/flameshot/.
     // (This path bypasses saveToClipboard() on GNOME Wayland.)
-    saveCopyToFilesystem(pixmap, unedited);
+    saveCopyToFilesystem(pixmap, unedited, tags);
 
     auto* mimeData = new ClipboardWatcherMimeData(pixmap.toImage(), keepAlive);
     QClipboard* clipboard = QGuiApplication::clipboard();
@@ -416,7 +440,7 @@ bool saveToClipboardGnomeWorkaround(const QPixmap& pixmap,
     return true;
 }
 
-bool saveToFilesystemGUI(const QPixmap& capture)
+bool saveToFilesystemGUI(const QPixmap& capture, const QStringList& tags)
 {
     bool okay = false;
     ConfigHandler config;
@@ -462,6 +486,9 @@ bool saveToFilesystemGUI(const QPixmap& capture)
             QString pathNoFile = savePath.left(savePath.lastIndexOf('/'));
 
             ConfigHandler().setSavePath(pathNoFile);
+
+            // Local modification: remember the assigned tags for this file.
+            TagStore::instance().addScreenshot(savePath, tags);
 
             QString msg = QObject::tr("Capture saved as ") + savePath;
             AbstractLogger().attachNotificationPath(savePath) << msg;

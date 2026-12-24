@@ -93,3 +93,23 @@ bool CaptureRequest::hasSelectedMonitor() const
 {
     return m_hasSelectedMonitor;
 }
+
+QStringList CaptureRequest::tags() const
+{
+    return m_tags;
+}
+
+void CaptureRequest::setTags(const QStringList& tags)
+{
+    m_tags = tags;
+}
+
+QString CaptureRequest::sourceImage() const
+{
+    return m_sourceImage;
+}
+
+void CaptureRequest::setSourceImage(const QString& path)
+{
+    m_sourceImage = path;
+}

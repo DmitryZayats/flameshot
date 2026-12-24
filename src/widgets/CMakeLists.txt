@@ -19,6 +19,7 @@ target_sources(
 
         colorpickerwidget.h
         capture/capturetoolobjects.h
+        tagdialog.h
 )
 
 if (ENABLE_IMGUR)
@@ -46,6 +47,7 @@ target_sources(
         orientablepushbutton.cpp
         colorpickerwidget.cpp
         capture/capturetoolobjects.cpp
+        tagdialog.cpp
 )
 
 if (ENABLE_IMGUR)

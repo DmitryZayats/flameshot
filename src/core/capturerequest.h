@@ -5,6 +5,7 @@
 
 #include <QPixmap>
 #include <QString>
+#include <QStringList>
 #include <QVariant>
 
 class CaptureRequest
@@ -53,6 +54,16 @@ public:
     int selectedMonitor() const;
     bool hasSelectedMonitor() const;
 
+    // Local modification: tags assigned to the capture through the tag tool.
+    // They are stored in the tag database together with the saved file.
+    QStringList tags() const;
+    void setTags(const QStringList& tags);
+
+    // Local modification: when set, the capture editor opens this image file
+    // for editing instead of grabbing the screen (only for GRAPHICAL_MODE).
+    QString sourceImage() const;
+    void setSourceImage(const QString& path);
+
 private:
     CaptureMode m_mode;
     uint m_delay;
@@ -62,6 +73,8 @@ private:
     QRect m_pinWindowGeometry, m_initialSelection;
     int m_selectedMonitor;
     bool m_hasSelectedMonitor;
+    QStringList m_tags;
+    QString m_sourceImage;
 
     CaptureRequest() {}
 };

@@ -67,6 +67,7 @@ void raiseAboveMenuBar(QWidget* widget)
 #include "utils/confighandler.h"
 #include "utils/screengrabber.h"
 #include "utils/screenshotsaver.h"
+#include "utils/tagstore.h"
 #include "widgets/capture/capturewidget.h"
 #include "widgets/capturelauncher.h"
 #include "widgets/infowindow.h"
@@ -103,6 +104,9 @@ Flameshot::Flameshot()
   , m_HotkeyScreenshotHistory(nullptr)
 #endif
 {
+    // Local modification: see eventFilter() below.
+    qApp->installEventFilter(this);
+
     QString StyleSheet = CaptureButton::globalStyleSheet();
     qApp->setStyleSheet(StyleSheet);
 
@@ -135,6 +139,19 @@ Flameshot* Flameshot::instance()
 {
     static Flameshot c;
     return &c;
+}
+
+bool Flameshot::eventFilter(QObject* watched, QEvent* event)
+{
+    // Local modification: Qt turns an application-level QEvent::Quit into
+    // QApplication::closeAllWindows(), which would abort an in-progress
+    // capture editor (its close is mistaken for a user abort). Ignore quit
+    // requests while a capture window is open; everything else, including
+    // quits with no capture open, proceeds as usual.
+    if (watched == qApp && event->type() == QEvent::Quit && m_captureWindow) {
+        return true;
+    }
+    return QObject::eventFilter(watched, event);
 }
 
 CaptureWidget* Flameshot::gui(const CaptureRequest& req)
@@ -480,6 +497,10 @@ void Flameshot::exportCapture(const QPixmap& capture,
     using CR = CaptureRequest;
     int tasks = req.tasks(), mode = req.captureMode();
     QString path = req.path();
+    // Local modification: tags assigned through the capture toolbar's tag
+    // button. They are recorded in the tag database for every file produced
+    // by this capture.
+    const QStringList tags = req.tags();
 
     if ((tasks & CR::PRINT_GEOMETRY) && !(tasks & CR::PRINT_RAW)) {
         QTextStream(stdout)
@@ -499,14 +520,17 @@ void Flameshot::exportCapture(const QPixmap& capture,
 
     if (tasks & CR::SAVE) {
         if (req.path().isEmpty()) {
-            saveToFilesystemGUI(capture);
+            saveToFilesystemGUI(capture, tags);
         } else {
-            saveToFilesystem(capture, path);
+            QString savedPath;
+            if (saveToFilesystem(capture, path, QString(), &savedPath)) {
+                TagStore::instance().addScreenshot(savedPath, tags);
+            }
         }
     }
 
     if (tasks & CR::COPY) {
-        FlameshotDaemon::copyToClipboard(capture, unedited);
+        FlameshotDaemon::copyToClipboard(capture, unedited, tags);
     }
 
     if (tasks & CR::PIN) {
