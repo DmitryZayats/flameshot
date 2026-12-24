@@ -6,10 +6,13 @@
 
 #include <QDir>
 #include <QFileInfo>
+#include <QHash>
 #include <QObject>
 #include <QSqlError>
 #include <QSqlQuery>
 #include <QStandardPaths>
+
+#include <algorithm>
 
 namespace {
 constexpr auto CONNECTION_NAME = "flameshot-tagstore";
@@ -184,6 +187,47 @@ QStringList TagStore::allTags() const
             result.append(query.value(0).toString());
         }
     }
+    return result;
+}
+
+QVector<QPair<QString, int>> TagStore::tagsWithCounts() const
+{
+    QVector<QPair<QString, int>> result;
+    const QSqlDatabase db = database();
+    if (!db.isOpen()) {
+        return result;
+    }
+
+    // Tally per tag, but only count screenshots whose file still exists on
+    // disk, so the counts always match what searchByTag() would return.
+    QHash<QString, int> counts;
+    QSqlQuery query(db);
+    if (query.exec("SELECT t.name, s.path FROM tags t"
+                   " JOIN screenshot_tags st ON st.tag_id = t.id"
+                   " JOIN screenshots s ON s.id = st.screenshot_id")) {
+        while (query.next()) {
+            const QString path = query.value(1).toString();
+            if (QFileInfo::exists(path)) {
+                ++counts[query.value(0).toString()];
+            }
+        }
+    }
+
+    result.reserve(counts.size());
+    for (auto it = counts.cbegin(); it != counts.cend(); ++it) {
+        result.append(qMakePair(it.key(), it.value()));
+    }
+    // Most-used tags first; ties broken alphabetically (case-insensitive).
+    std::sort(result.begin(),
+              result.end(),
+              [](const QPair<QString, int>& a, const QPair<QString, int>& b) {
+                  if (a.second != b.second) {
+                      return a.second > b.second;
+                  }
+                  return QString::compare(a.first,
+                                          b.first,
+                                          Qt::CaseInsensitive) < 0;
+              });
     return result;
 }
 

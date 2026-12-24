@@ -14,9 +14,12 @@
 #include <QLabel>
 #include <QLayoutItem>
 #include <QLineEdit>
+#include <QListWidget>
+#include <QListWidgetItem>
 #include <QPixmap>
 #include <QPushButton>
 #include <QScrollArea>
+#include <QShowEvent>
 #include <QSize>
 #include <QToolButton>
 #include <QVBoxLayout>
@@ -31,13 +34,14 @@ TagSearchWindow::TagSearchWindow(QWidget* parent)
   : QWidget(parent)
   , m_tagInput(new QLineEdit(this))
   , m_searchButton(new QPushButton(tr("Search"), this))
+  , m_tagList(new QListWidget(this))
   , m_scrollArea(new QScrollArea(this))
   , m_resultsContainer(new QWidget())
   , m_resultsGrid(new QGridLayout(m_resultsContainer))
   , m_statusLabel(new QLabel(this))
 {
     setWindowTitle(tr("Search screenshots"));
-    resize(800, 520);
+    resize(1000, 560);
 
     m_tagInput->setPlaceholderText(tr("Tag…"));
     m_tagInput->setClearButtonEnabled(true);
@@ -46,13 +50,28 @@ TagSearchWindow::TagSearchWindow(QWidget* parent)
     searchRow->addWidget(m_tagInput);
     searchRow->addWidget(m_searchButton);
 
+    // Sidebar with every known tag and how many screenshots carry it.
+    // Clicking an entry searches for that tag; the input can also be typed
+    // into manually.
+    m_tagList->setFixedWidth(190);
+    m_tagList->setToolTip(tr("Existing tags with the number of screenshots "
+                             "tagged with each. Click a tag to search for it."));
+    auto* tagsCaption = new QLabel(tr("Tags"), this);
+    auto* sidebar = new QVBoxLayout();
+    sidebar->addWidget(tagsCaption);
+    sidebar->addWidget(m_tagList);
+
     m_resultsContainer->setLayout(m_resultsGrid);
     m_scrollArea->setWidget(m_resultsContainer);
     m_scrollArea->setWidgetResizable(true);
 
+    auto* contentRow = new QHBoxLayout();
+    contentRow->addLayout(sidebar);
+    contentRow->addWidget(m_scrollArea, 1);
+
     auto* layout = new QVBoxLayout(this);
     layout->addLayout(searchRow);
-    layout->addWidget(m_scrollArea);
+    layout->addLayout(contentRow);
     layout->addWidget(m_statusLabel);
 
     connect(m_searchButton,
@@ -61,6 +80,40 @@ TagSearchWindow::TagSearchWindow(QWidget* parent)
             &TagSearchWindow::search);
     connect(
       m_tagInput, &QLineEdit::returnPressed, this, &TagSearchWindow::search);
+
+    auto selectTag = [this](QListWidgetItem* item) {
+        m_tagInput->setText(item->data(Qt::UserRole).toString());
+        search();
+    };
+    connect(m_tagList, &QListWidget::itemClicked, this, selectTag);
+    connect(m_tagList, &QListWidget::itemActivated, this, selectTag);
+
+    populateTagList();
+}
+
+void TagSearchWindow::showEvent(QShowEvent* event)
+{
+    QWidget::showEvent(event);
+    // Refresh the counts in case screenshots were tagged, re-tagged or
+    // deleted since this window was last shown.
+    populateTagList();
+}
+
+void TagSearchWindow::populateTagList()
+{
+    m_tagList->clear();
+    const auto tags = TagStore::instance().tagsWithCounts();
+    for (const auto& tag : tags) {
+        auto* item =
+          new QListWidgetItem(tr("%1 (%2)").arg(tag.first).arg(tag.second),
+                              m_tagList);
+        // The raw tag name (without the count) travels in the item data so
+        // clicking it searches for exactly that tag.
+        item->setData(Qt::UserRole, tag.first);
+        item->setToolTip(tr("%1 screenshot(s) tagged \"%2\". Click to search.")
+                           .arg(tag.second)
+                           .arg(tag.first));
+    }
 }
 
 void TagSearchWindow::search()
