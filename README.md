@@ -138,10 +138,13 @@ them for editing. A step-by-step guide with screenshots lives in
   the number of screenshots carrying it, most used first. Click a tag — or
   select it with <kbd>Tab</kbd>, <kbd>↓</kbd> and <kbd>Enter</kbd> — to search
   for it, or type a tag manually and press <kbd>Enter</kbd> / click **Search**.
-  An empty input lists every tagged screenshot.
+  An empty input lists every saved screenshot (tagged or not).
 - Matches appear as thumbnails; hovering one shows its full path and tags.
   Clicking a thumbnail opens that image in the capture editor for further
   annotation.
+- The toolbar offers a sort order (**Date: newest first** / **Date: oldest
+  first**) and a slider that resizes the thumbnails (50–250%); the grid fills
+  the window width at whatever size the thumbnails are.
 - Files that no longer exist are skipped, and tag counts always reflect files
   that still exist on disk.
 

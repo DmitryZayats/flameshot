@@ -195,12 +195,11 @@ void saveCopyToFilesystem(const QPixmap& capture,
     }
 
     // Local modification: remember the assigned tags so both files can be
-    // found again through the tag search.
-    if (!tags.isEmpty()) {
-        TagStore::instance().addScreenshot(path, tags);
-        if (!uneditedPath.isEmpty()) {
-            TagStore::instance().addScreenshot(uneditedPath, tags);
-        }
+    // found again through the tag search. Files without tags are recorded
+    // too, so an empty search lists them as well.
+    TagStore::instance().addScreenshot(path, tags);
+    if (!uneditedPath.isEmpty()) {
+        TagStore::instance().addScreenshot(uneditedPath, tags);
     }
 }
 

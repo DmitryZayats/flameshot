@@ -20,7 +20,8 @@ public:
 
     // Records `path` together with `tags`, replacing any tags previously
     // assigned to that path. Tag names are trimmed and matched
-    // case-insensitively. Empty input is a no-op.
+    // case-insensitively. A screenshot without tags is still recorded (so an
+    // empty search lists it) and keeps any tags it already had.
     void addScreenshot(const QString& path, const QStringList& tags);
 
     // Tags currently assigned to `path`, sorted alphabetically.
@@ -36,10 +37,11 @@ public:
     // list in the search window.
     QVector<QPair<QString, int>> tagsWithCounts() const;
 
-    // Paths of screenshots carrying `tag` (case-insensitive), newest first.
-    // An empty `tag` returns every tagged screenshot. Files that no longer
-    // exist on disk are skipped.
-    QStringList searchByTag(const QString& tag) const;
+    // Paths of screenshots carrying `tag` (case-insensitive). An empty `tag`
+    // returns every tagged screenshot. Files that no longer exist on disk are
+    // skipped. Results are ordered by creation date, newest first, unless
+    // `ascending` is true (oldest first); insertion order breaks ties.
+    QStringList searchByTag(const QString& tag, bool ascending = false) const;
 
 private:
     TagStore();

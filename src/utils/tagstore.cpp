@@ -89,7 +89,7 @@ QSqlDatabase TagStore::database() const
 void TagStore::addScreenshot(const QString& path, const QStringList& tags)
 {
     const QStringList normalized = normalizeTags(tags);
-    if (path.isEmpty() || normalized.isEmpty()) {
+    if (path.isEmpty()) {
         return;
     }
     QSqlDatabase db = database();
@@ -101,6 +101,8 @@ void TagStore::addScreenshot(const QString& path, const QStringList& tags)
     bool ok = true;
     int screenshotId = -1;
 
+    // Every saved screenshot is indexed, even without tags, so an empty
+    // search lists the full set. Only the tag links below are tag-dependent.
     QSqlQuery query(db);
     query.prepare("INSERT OR IGNORE INTO screenshots(path) VALUES(:path)");
     query.bindValue(":path", path);
@@ -112,11 +114,13 @@ void TagStore::addScreenshot(const QString& path, const QStringList& tags)
         ok = query.exec() && query.next();
         if (ok) {
             screenshotId = query.value(0).toInt();
-            // Re-tagging a file replaces its previous tags.
-            query.prepare(
-              "DELETE FROM screenshot_tags WHERE screenshot_id = :id");
-            query.bindValue(":id", screenshotId);
-            ok = query.exec();
+            if (!normalized.isEmpty()) {
+                // Re-tagging a file replaces its previous tags.
+                query.prepare(
+                  "DELETE FROM screenshot_tags WHERE screenshot_id = :id");
+                query.bindValue(":id", screenshotId);
+                ok = query.exec();
+            }
         }
     }
 
@@ -231,7 +235,7 @@ QVector<QPair<QString, int>> TagStore::tagsWithCounts() const
     return result;
 }
 
-QStringList TagStore::searchByTag(const QString& tag) const
+QStringList TagStore::searchByTag(const QString& tag, bool ascending) const
 {
     QStringList result;
     const QSqlDatabase db = database();
@@ -239,15 +243,17 @@ QStringList TagStore::searchByTag(const QString& tag) const
         return result;
     }
     QSqlQuery query(db);
+    const QString dir = ascending ? " ASC" : " DESC";
     if (tag.trimmed().isEmpty()) {
-        query.prepare(
-          "SELECT path FROM screenshots ORDER BY created_at DESC, id DESC");
+        query.prepare("SELECT path FROM screenshots ORDER BY created_at" + dir +
+                      ", id" + dir);
     } else {
         query.prepare("SELECT s.path FROM screenshots s"
                       " JOIN screenshot_tags st ON st.screenshot_id = s.id"
                       " JOIN tags t ON t.id = st.tag_id"
                       " WHERE t.name = :tag"
-                      " ORDER BY s.created_at DESC, s.id DESC");
+                      " ORDER BY s.created_at" + dir +
+                      ", s.id" + dir);
         query.bindValue(":tag", tag.trimmed());
     }
     if (query.exec()) {
