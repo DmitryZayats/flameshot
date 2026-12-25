@@ -38,6 +38,7 @@ theme:
 
 nav:
   - Overview: index.md
+  - Architecture: architecture.md
   - Debugging: debugging.md
   - FAQ: faq.md
   - 'Maintaining the documentation': docs.md
