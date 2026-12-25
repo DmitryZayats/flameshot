@@ -128,6 +128,15 @@ void TagSearchWindow::showEvent(QShowEvent* event)
     // Refresh the counts in case screenshots were tagged, re-tagged or
     // deleted since this window was last shown.
     populateTagList();
+    // Until the user searches for something, show *all* indexed screenshots
+    // instead of an empty result area. Deferred by one event-loop turn so the
+    // scroll viewport already has its final geometry (the column count is
+    // derived from its width). Only done once: re-showing the window must not
+    // clobber a filter the user picked earlier.
+    if (!m_initialSearchDone) {
+        m_initialSearchDone = true;
+        QTimer::singleShot(0, this, &TagSearchWindow::search);
+    }
 }
 
 void TagSearchWindow::populateTagList()

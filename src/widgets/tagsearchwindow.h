@@ -52,4 +52,5 @@ private:
     QLabel* m_statusLabel;
     QTimer* m_rescaleTimer;
     QSize m_thumbSize;
+    bool m_initialSearchDone = false;
 };
