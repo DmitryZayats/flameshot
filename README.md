@@ -56,6 +56,10 @@
 ## Index
 
 - [Features](#features)
+- [Fork additions](#fork-additions)
+  - [Tagging screenshots](#tagging-screenshots)
+  - [Searching and re-editing tagged screenshots](#searching-and-re-editing-tagged-screenshots)
+  - [Package upgrades](#package-upgrades)
 - [Usage](#usage)
   - [Usage on Windows](#usage-on-windows)
   - [Usage on Hyprland / Sway / wlroots](#usage-on-hyprland--sway--wlroots)
@@ -85,6 +89,7 @@
     - [Arch](#arch)
   - [Build](#build)
   - [Install](#install)
+  - [Building a Debian package (.deb)](#building-a-debian-package-deb)
 - [License](#license)
 - [Privacy Policy](#privacy-policy)
 - [Code Signing Policy](#code-signing-policy)
@@ -98,6 +103,56 @@
 - In-app screenshot editing.
 - DBus interface.
 - Upload to Imgur.
+- Fork: tag your screenshots and find them again by tag — see
+  [Fork additions](#fork-additions).
+
+## Fork additions
+
+This fork adds a lightweight tagging system on top of Flameshot: label your
+screenshots while annotating them, find them again later by tag, and re-open
+them for editing. A step-by-step guide with screenshots lives in
+[docs/tagging-user-guide.html](docs/tagging-user-guide.html).
+
+### Tagging screenshots
+
+- The capture editor toolbar gains a **Tag** button (tag-shaped icon at the top
+  of the left-hand column). It opens the *Tag screenshot* dialog, where tags
+  can be added one by one or comma-separated, with completion of known tags.
+  <kbd>Enter</kbd> adds a tag; accepting with an empty input stores what was
+  entered.
+- Tags live in a small SQLite database
+  (`~/.local/share/flameshot/flameshot/flameshot.db` on Linux). A screenshot can
+  carry any number of tags; names are trimmed and matched case-insensitively,
+  and re-tagging a file replaces its previous tags.
+- When a capture is saved, both the annotated file and its `_unedited`
+  original (when one is written next to it) are recorded with the same tags,
+  so either copy can be found later.
+- The dialog can be bound to a shortcut with `TYPE_TAG` under `[Shortcuts]` in
+  `~/.config/flameshot/flameshot.ini`, e.g. `TYPE_TAG=F6`.
+
+### Searching and re-editing tagged screenshots
+
+- Open the search window from the tray menu (**Search screenshots**) or with
+  `flameshot search`.
+- The window opens with a **Tags** panel listing every known tag together with
+  the number of screenshots carrying it, most used first. Click a tag — or
+  select it with <kbd>Tab</kbd>, <kbd>↓</kbd> and <kbd>Enter</kbd> — to search
+  for it, or type a tag manually and press <kbd>Enter</kbd> / click **Search**.
+  An empty input lists every tagged screenshot.
+- Matches appear as thumbnails; hovering one shows its full path and tags.
+  Clicking a thumbnail opens that image in the capture editor for further
+  annotation.
+- Files that no longer exist are skipped, and tag counts always reflect files
+  that still exist on disk.
+
+### Package upgrades
+
+The Debian packaging ships maintainer scripts (`packaging/debian/postinst`,
+`packaging/debian/postrm`) that stop a running Flameshot daemon on upgrade and
+on removal. Without them a stale pre-upgrade daemon keeps serving captures with
+old code and new features appear broken; with them the freshly installed binary
+takes over (the daemon is D-Bus activatable and is restarted best-effort so the
+tray icon returns immediately).
 
 ## Usage
 
@@ -582,6 +637,43 @@ cmake --install "$BUILD_DIR"
 ```bash
 # You may need to run this with privileges
 cmake --install "$BUILD_DIR"
+```
+
+### Building a Debian package (.deb)
+
+This fork ships its own Debian packaging in [packaging/debian](packaging/debian),
+including fork-specific maintainer scripts that stop a running Flameshot daemon
+on upgrade — see [Package upgrades](#package-upgrades). To build a `.deb` from
+the current tree:
+
+```shell
+packaging/make-deb.sh
+```
+
+The script stages `packaging/debian/` as `debian/`, stamps the fork version (the
+`FORK_VERSION` variable at the top of the script, e.g. `15.0.0-1+fork4`), fixes
+the runtime `Depends` for the t64 Qt transition on Ubuntu 24.04 / Debian 12+,
+runs `dpkg-buildpackage -us -uc -b`, and collects the artifacts into `build/`
+(`flameshot_<version>_amd64.deb` plus `.buildinfo`/`.changes`). The staged
+`debian/` directory and the temporary `obj-*` build directory are removed
+afterwards.
+
+Because the script installs the build dependencies itself (including
+`debhelper` and the [compile-time dependencies](#compile-time)), it also works
+inside a disposable container on a host that lacks them:
+
+```shell
+docker run --rm -v "$PWD":"$PWD" -w "$PWD" ubuntu:24.04 \
+    bash packaging/make-deb.sh
+```
+
+Mount the repository at the same absolute path inside and outside the container
+(the script derives the repository root from its own location).
+
+Install the result with:
+
+```shell
+sudo apt install ./build/flameshot_<version>_amd64.deb
 ```
 
 ### FAQ
