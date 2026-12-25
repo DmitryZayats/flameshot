@@ -22,18 +22,33 @@ export DEBIAN_FRONTEND=noninteractive
 
 # Fork release stamp. Bump this when rebuilding a changed tree so that
 # upgrades order correctly (e.g. 15.0.0-1+fork3 -> 15.0.0-1+fork4).
-FORK_VERSION="15.0.0-1+fork4"
+FORK_VERSION="15.0.0-1+fork6"
 
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 cd "$REPO" || exit 1
 
-echo "=== [1/5] install build dependencies ==="
-apt-get update -qq >/dev/null 2>&1
-apt-get install -y -qq --no-install-recommends \
-    build-essential cmake git \
-    qt6-base-dev qt6-svg-dev qt6-tools-dev qt6-tools-dev-tools \
-    debhelper >/dev/null 2>&1
+echo "=== [1/5] install build dependencies (skipped when present) ==="
+DEPS="build-essential cmake git qt6-base-dev qt6-svg-dev qt6-tools-dev qt6-tools-dev-tools debhelper ccache"
+missing=0
+for p in $DEPS; do
+    dpkg-query -W -f='${Status}' "$p" 2>/dev/null |
+      grep -q "install ok installed" || missing=1
+done
+if [ "$missing" -eq 1 ]; then
+    apt-get update -qq >/dev/null 2>&1
+    apt-get install -y -qq --no-install-recommends $DEPS >/dev/null 2>&1
+fi
 dpkg-query -W -f 'debhelper ${Version}\n' debhelper 2>/dev/null || { echo "FATAL: debhelper unavailable"; exit 1; }
+
+# debhelper builds single-threaded by default; parallelize the compile.
+export DEB_BUILD_OPTIONS="parallel=$(nproc)"
+
+# Persistent compiler cache across disposable build containers: the repository
+# is mounted into the container, so a cache under build/ survives runs and
+# repeat builds get near-instant compile hits. cmake/Cache.cmake enables
+# ccache automatically (ENABLE_CACHE=ON) once the binary is on PATH.
+export CCACHE_DIR="$REPO/build/.ccache"
+export CCACHE_MAXSIZE=2G
 
 echo "=== [2/5] stage debian/ from packaging/debian ==="
 rm -rf debian
@@ -66,9 +81,10 @@ sed -n '/^Depends:/,/^[A-Z]/p' debian/control | head -12
 
 echo "=== [3/5] dpkg-buildpackage -us -uc -b ==="
 mkdir -p "$REPO/build"
+BUILD_START=$SECONDS
 dpkg-buildpackage -us -uc -b > "$REPO/build/make-deb.log" 2>&1
 RC=$?
-echo "dpkg-buildpackage rc=$RC"
+echo "dpkg-buildpackage rc=$RC in $((SECONDS - BUILD_START))s"
 echo "--- last 30 log lines ---"
 tail -n 30 "$REPO/build/make-deb.log"
 
