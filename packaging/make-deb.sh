@@ -22,7 +22,7 @@ export DEBIAN_FRONTEND=noninteractive
 
 # Fork release stamp. Bump this when rebuilding a changed tree so that
 # upgrades order correctly (e.g. 15.0.0-1+fork3 -> 15.0.0-1+fork4).
-FORK_VERSION="15.0.0-1+fork6"
+FORK_VERSION="15.0.0-1+fork7"
 
 REPO=$(cd "$(dirname "$0")/.." && pwd)
 cd "$REPO" || exit 1
